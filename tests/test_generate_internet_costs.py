@@ -29,15 +29,17 @@ class ExpenseTests(unittest.TestCase):
         team, netcup = plans["OpenAI · Team 01"], plans["Netcup · VPS piko G11s BW25"]
         self.assertEqual(team["amount"] * team["quantity"], Decimal("5.50"))
         self.assertEqual(plans["OpenAI · Team 02"]["amount"], Decimal("5.50"))
-        ultra = plans["Google AI Ultra 20x"]
-        self.assertEqual((ultra["category"], ultra["currency"], ultra["amount"], ultra["months"], ultra["quantity"]),
-                         ("AI SERVICES", "TRY", Decimal("2949.99"), 1, 1))
+        vps = plans["V6VPS"]
+        self.assertEqual(vps["category"], "INFRASTRUCTURE")
+        self.assertEqual(vps["currency"], "USD")
+        self.assertEqual(vps["amount"], Decimal("4.80"))
+        self.assertEqual((vps["months"], vps["quantity"]), (1, 1))
         self.assertEqual(netcup["months"], 12)
         self.assertEqual(costs.monthly_cny(netcup, self.rates), Decimal("0.99") * Decimal("7.466"))
-        self.assertEqual(costs.money(costs.monthly_cny(ultra, self.rates)), "395.62")
+        self.assertEqual(costs.money(costs.monthly_cny(vps, self.rates)), "32.02")
         total = sum(costs.monthly_cny(r, self.rates) for r in self.rows)
-        self.assertEqual(costs.money(total), "589.60")
-        self.assertEqual(costs.money(total * 12), "7,075.15")
+        self.assertEqual(costs.money(total), "226.00")
+        self.assertEqual(costs.money(total * 12), "2,711.94")
 
     def test_rejects_missing_nonfinite_negative_and_wrong_base_quotes(self):
         for code, value in (("CNY", "NaN"), ("GBP", 0), ("CAD", -1), ("USD", "Infinity"), ("USD", True), ("TRY", 0)):
@@ -75,9 +77,10 @@ class ExpenseTests(unittest.TestCase):
                 self.assertNotIn("₺5,999.88", svg)
                 self.assertIn("₺499.99 / mo", svg)
                 self.assertIn("≈¥67.05", svg)
-                self.assertIn("Google AI Ultra 20x", svg)
-                self.assertIn("₺2,949.99 / mo", svg)
-                self.assertIn("≈¥395.62", svg)
+                self.assertNotIn("Google AI Ultra", svg)
+                self.assertIn("V6VPS", svg)
+                self.assertIn("US$4.80 / mo", svg)
+                self.assertIn("≈¥32.02", svg)
                 self.assertIn("OpenAI · Team 01", svg)
                 self.assertIn("OpenAI · Team 02", svg)
                 self.assertEqual(svg.count("£5.50"), 2)

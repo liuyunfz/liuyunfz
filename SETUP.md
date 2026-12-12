@@ -117,8 +117,10 @@ The README wraps the Homelab picture in that link; its SVG has a
 Edit `data/recurring-expenses.json` to maintain the public recurring charges.
 `amount` is the original-currency charge **per subscription per payment cycle**,
 `quantity` multiplies that charge, and `months` is 1 (monthly) or 12 (annual).
-Google AI Ultra 20x is TRY 2,949.99 per month. Plus is TRY 499.99 monthly; the two Team subscriptions are separate GBP 5.50 monthly entries; Netcup is EUR 11.88 once a year, equivalent
-to EUR 0.99 per month. Original charges and CNY monthly equivalents are derived from these values.
+Plus is TRY 499.99 monthly. The two Team subscriptions are separate GBP 5.50
+monthly entries. V6VPS costs USD 4.80 per month. Netcup is EUR 11.88 once a
+year, equivalent to EUR 0.99 per month. Original charges and CNY monthly
+equivalents are derived from these values.
 
 Every expense generation fetches Frankfurter v1's latest ECB reference rates
 for CNY, USD, TRY, GBP and CAD, all quoted against EUR for the same date. The
