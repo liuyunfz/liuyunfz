@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="336" viewBox="0 0 680 336" role="img" aria-labelledby="activity-title activity-description">
+<title id="activity-title">Self-hosted AI Gateway Activity</title>
+<desc id="activity-description">Personal requests and tokens over the last 7, 30, and 90 completed UTC+8 days. Each chart is independently scaled. Updated 2026-12-17 18:06 UTC+8.</desc>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.title{font-size:19px;font-weight:700}.badge{font-size:12px;font-weight:700}.metric-label{font-size:10px;font-weight:700}.metric{font-weight:700}.chart-label{font-size:10px;font-weight:650}.chart-peak,.footer,.empty{font-size:10px}</style>
+<rect x="0.5" y="0.5" width="679" height="335" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text class="title" x="24" y="31" fill="#1f2328">Self-hosted AI Gateway</text>
+<text class="footer" x="654" y="30" text-anchor="end" fill="#656d76">PERSONAL · UTC+8 DAYS</text>
+<line x1="24" y1="45" x2="654" y2="45" stroke="#d8dee4"/>
+<text class="badge" x="24" y="67" fill="#0969da">7D</text>
+<text class="footer" x="214" y="67" text-anchor="end" fill="#656d76">Dec 10 - Dec 16</text>
+<text class="metric-label" x="24" y="94" fill="#656d76">REQUESTS</text>
+<text class="metric" font-size="25.0" x="24" y="120" fill="#1f2328">1.97K</text>
+<text class="metric-label" x="24" y="200" fill="#656d76">TOKENS</text>
+<text class="metric" font-size="25.0" x="24" y="226" fill="#1f2328">216M</text>
+<text class="chart-label" x="24" y="137" fill="#1f2328">Requests / day</text>
+<text class="chart-peak" x="214" y="137" text-anchor="end" fill="#656d76">peak 618</text>
+<line x1="24" y1="149.0" x2="214" y2="149.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="24" y1="168.0" x2="214" y2="168.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="24" y1="187.0" x2="214" y2="187.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="24.0,187.0 24.0,186.6 55.7,174.1 87.3,149.0 119.0,170.4 150.7,186.9 182.3,162.0 214.0,158.8 214.0,187.0" fill="#0969da" fill-opacity="0.12"/>
+<polyline points="24.0,186.6 55.7,174.1 87.3,149.0 119.0,170.4 150.7,186.9 182.3,162.0 214.0,158.8" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="214.0" cy="158.8" r="3.2" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+<text class="chart-label" x="24" y="243" fill="#1f2328">Tokens / day</text>
+<text class="chart-peak" x="214" y="243" text-anchor="end" fill="#656d76">peak 65.8M</text>
+<line x1="24" y1="255.0" x2="214" y2="255.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="24" y1="274.0" x2="214" y2="274.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="24" y1="293.0" x2="214" y2="293.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="24.0,293.0 24.0,293.0 55.7,281.5 87.3,255.0 119.0,273.5 150.7,293.0 182.3,267.9 214.0,262.4 214.0,293.0" fill="#8250df" fill-opacity="0.12"/>
+<polyline points="24.0,293.0 55.7,281.5 87.3,255.0 119.0,273.5 150.7,293.0 182.3,267.9 214.0,262.4" fill="none" stroke="#8250df" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="214.0" cy="262.4" r="3.2" fill="#ffffff" stroke="#8250df" stroke-width="2"/>
+<line x1="231" y1="58" x2="231" y2="291" stroke="#d8dee4"/>
+<text class="badge" x="244" y="67" fill="#0969da">30D</text>
+<text class="footer" x="434" y="67" text-anchor="end" fill="#656d76">Nov 17 - Dec 16</text>
+<text class="metric-label" x="244" y="94" fill="#656d76">REQUESTS</text>
+<text class="metric" font-size="25.0" x="244" y="120" fill="#1f2328">3.81K</text>
+<text class="metric-label" x="244" y="200" fill="#656d76">TOKENS</text>
+<text class="metric" font-size="25.0" x="244" y="226" fill="#1f2328">438M</text>
+<text class="chart-label" x="244" y="137" fill="#1f2328">Requests / day</text>
+<text class="chart-peak" x="434" y="137" text-anchor="end" fill="#656d76">peak 618</text>
+<line x1="244" y1="149.0" x2="434" y2="149.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="244" y1="168.0" x2="434" y2="168.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="244" y1="187.0" x2="434" y2="187.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="244.0,187.0 244.0,186.4 250.6,175.9 257.1,181.2 263.7,174.9 270.2,184.2 276.8,177.0 283.3,166.6 289.9,186.1 296.4,176.0 303.0,183.2 309.5,177.5 316.1,181.7 322.6,187.0 329.2,186.1 335.7,187.0 342.3,187.0 348.8,187.0 355.4,168.6 361.9,186.8 368.5,186.9 375.0,186.7 381.6,187.0 388.1,186.9 394.7,186.6 401.2,174.1 407.8,149.0 414.3,170.4 420.9,186.9 427.4,162.0 434.0,158.8 434.0,187.0" fill="#0969da" fill-opacity="0.12"/>
+<polyline points="244.0,186.4 250.6,175.9 257.1,181.2 263.7,174.9 270.2,184.2 276.8,177.0 283.3,166.6 289.9,186.1 296.4,176.0 303.0,183.2 309.5,177.5 316.1,181.7 322.6,187.0 329.2,186.1 335.7,187.0 342.3,187.0 348.8,187.0 355.4,168.6 361.9,186.8 368.5,186.9 375.0,186.7 381.6,187.0 388.1,186.9 394.7,186.6 401.2,174.1 407.8,149.0 414.3,170.4 420.9,186.9 427.4,162.0 434.0,158.8" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="434.0" cy="158.8" r="3.2" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+<text class="chart-label" x="244" y="243" fill="#1f2328">Tokens / day</text>
+<text class="chart-peak" x="434" y="243" text-anchor="end" fill="#656d76">peak 65.8M</text>
+<line x1="244" y1="255.0" x2="434" y2="255.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="244" y1="274.0" x2="434" y2="274.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="244" y1="293.0" x2="434" y2="293.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="244.0,293.0 244.0,292.0 250.6,282.4 257.1,288.3 263.7,277.2 270.2,291.6 276.8,282.8 283.3,259.3 289.9,292.8 296.4,279.8 303.0,288.7 309.5,285.4 316.1,281.2 322.6,293.0 329.2,292.0 335.7,293.0 342.3,293.0 348.8,293.0 355.4,280.5 361.9,293.0 368.5,293.0 375.0,293.0 381.6,293.0 388.1,293.0 394.7,293.0 401.2,281.5 407.8,255.0 414.3,273.5 420.9,293.0 427.4,267.9 434.0,262.4 434.0,293.0" fill="#8250df" fill-opacity="0.12"/>
+<polyline points="244.0,292.0 250.6,282.4 257.1,288.3 263.7,277.2 270.2,291.6 276.8,282.8 283.3,259.3 289.9,292.8 296.4,279.8 303.0,288.7 309.5,285.4 316.1,281.2 322.6,293.0 329.2,292.0 335.7,293.0 342.3,293.0 348.8,293.0 355.4,280.5 361.9,293.0 368.5,293.0 375.0,293.0 381.6,293.0 388.1,293.0 394.7,293.0 401.2,281.5 407.8,255.0 414.3,273.5 420.9,293.0 427.4,267.9 434.0,262.4" fill="none" stroke="#8250df" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="434.0" cy="262.4" r="3.2" fill="#ffffff" stroke="#8250df" stroke-width="2"/>
+<line x1="451" y1="58" x2="451" y2="291" stroke="#d8dee4"/>
+<text class="badge" x="464" y="67" fill="#0969da">90D</text>
+<text class="footer" x="654" y="67" text-anchor="end" fill="#656d76">Sep 18 - Dec 16</text>
+<text class="metric-label" x="464" y="94" fill="#656d76">REQUESTS</text>
+<text class="metric" font-size="25.0" x="464" y="120" fill="#1f2328">15.4K</text>
+<text class="metric-label" x="464" y="200" fill="#656d76">TOKENS</text>
+<text class="metric" font-size="25.0" x="464" y="226" fill="#1f2328">1.75B</text>
+<text class="chart-label" x="464" y="137" fill="#1f2328">Requests / day</text>
+<text class="chart-peak" x="654" y="137" text-anchor="end" fill="#656d76">peak 386</text>
+<line x1="464" y1="149.0" x2="654" y2="149.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="464" y1="168.0" x2="654" y2="168.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="464" y1="187.0" x2="654" y2="187.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="464.0,187.0 464.0,154.1 479.8,168.6 495.7,174.0 511.5,179.7 527.3,149.0 543.2,155.6 559.0,173.2 574.8,179.3 590.7,182.1 606.5,173.1 622.3,183.4 638.2,182.5 654.0,154.8 654.0,187.0" fill="#0969da" fill-opacity="0.12"/>
+<polyline points="464.0,154.1 479.8,168.6 495.7,174.0 511.5,179.7 527.3,149.0 543.2,155.6 559.0,173.2 574.8,179.3 590.7,182.1 606.5,173.1 622.3,183.4 638.2,182.5 654.0,154.8" fill="none" stroke="#0969da" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="654.0" cy="154.8" r="3.2" fill="#ffffff" stroke="#0969da" stroke-width="2"/>
+<text class="chart-label" x="464" y="243" fill="#1f2328">Tokens / day</text>
+<text class="chart-peak" x="654" y="243" text-anchor="end" fill="#656d76">peak 41.1M</text>
+<line x1="464" y1="255.0" x2="654" y2="255.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="464" y1="274.0" x2="654" y2="274.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<line x1="464" y1="293.0" x2="654" y2="293.0" stroke="#d8dee4" stroke-opacity="0.7"/>
+<polygon points="464.0,293.0 464.0,255.0 479.8,274.4 495.7,276.6 511.5,288.0 527.3,255.3 543.2,262.3 559.0,274.7 574.8,285.4 590.7,288.6 606.5,275.0 622.3,288.3 638.2,290.1 654.0,259.7 654.0,293.0" fill="#8250df" fill-opacity="0.12"/>
+<polyline points="464.0,255.0 479.8,274.4 495.7,276.6 511.5,288.0 527.3,255.3 543.2,262.3 559.0,274.7 574.8,285.4 590.7,288.6 606.5,275.0 622.3,288.3 638.2,290.1 654.0,259.7" fill="none" stroke="#8250df" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="654.0" cy="259.7" r="3.2" fill="#ffffff" stroke="#8250df" stroke-width="2"/>
+<text class="footer" x="24" y="321" fill="#656d76">powered by Sub2API · Updated 2026-12-17 18:06 UTC+8</text>
+<text class="footer" x="654" y="321" text-anchor="end" fill="#656d76">90D: weekly daily avg · separate scales</text>
+</svg>
