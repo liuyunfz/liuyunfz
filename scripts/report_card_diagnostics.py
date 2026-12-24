@@ -27,7 +27,8 @@ ERRORS = {
     "status-card: could not render status card": "homelab: SVG rendering failed",
     "status-card: could not write status cards": "homelab: output write failed",
 }
-for category in ("configuration", "network", "response", "schema", "size", "counters", "empty",
+for category in ("authentication", "forbidden", "missing", "method", "unavailable", "redirect",
+                 "content_type", "configuration", "network", "response", "schema", "size", "counters", "empty",
                  "coverage", "stale", "totals", "families", "generation"):
     ERRORS[f"magpie: {category}"] = f"source=magpie category={category}"
 for filename in ("homelab-status-dark.svg", "homelab-status-light.svg",

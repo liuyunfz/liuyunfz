@@ -167,9 +167,17 @@ class MagpieTests(unittest.TestCase):
                                                   {"location": "https://elsewhere.example/"}))
         client.open.assert_not_called()
         client.open.side_effect = HTTPError(URL, 302, "redirect", {}, None)
-        with self.assertRaisesRegex(SnapshotError, "response"):
+        with self.assertRaisesRegex(SnapshotError, "redirect"):
             generator.fetch(URL, "a" * 32, opener=client)
         client.open.assert_called_once()
+
+    def test_read_failures_have_safe_distinct_categories(self):
+        for code, category in ((403, "forbidden"), (401, "authentication"), (404, "missing")):
+            client = MagicMock()
+            client.open.side_effect = HTTPError(URL, code, "private server details", {}, None)
+            with self.assertRaisesRegex(SnapshotError, "^" + category + "$"):
+                generator.fetch(URL, "a" * 32, opener=client)
+            client.open.assert_called_once()
 
     def test_basic_and_bearer_auth_retry(self):
         for user in ("", "reader"):

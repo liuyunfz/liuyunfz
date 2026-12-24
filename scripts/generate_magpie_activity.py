@@ -27,17 +27,26 @@ def fetch(url, token, user="", *, opener=None):
             raise SnapshotError("configuration")
         auth = "Bearer " + token
     client = opener or build_opener(NoRedirect())
-    req = Request(url, headers={"Authorization": auth, "Cache-Control": "no-cache"})
+    req = Request(url, headers={"Authorization": auth, "Cache-Control": "no-cache",
+                                "Accept": "application/json, application/octet-stream",
+                                "User-Agent": "magpie-activity-card/1.0"})
     for attempt in range(3):
         try:
             with client.open(req, timeout=25) as response:
-                if response.status != 200 or response.headers.get_content_type() not in (
-                        "application/json", "application/octet-stream"):
+                if response.status != 200:
                     raise SnapshotError("response")
+                if response.headers.get_content_type() not in (
+                        "application/json", "application/octet-stream"):
+                    raise SnapshotError("content_type")
                 return response.read(LIMIT + 1)
         except HTTPError as exc:
             if exc.code not in (408, 429, 500, 502, 503, 504):
-                raise SnapshotError("response") from None
+                # Static labels only. Do not emit arbitrary server text or headers.
+                category = {401: "authentication", 403: "forbidden", 404: "missing",
+                            405: "method", 451: "unavailable"}.get(exc.code, "response")
+                if 300 <= exc.code < 400:
+                    category = "redirect"
+                raise SnapshotError(category) from None
         except (URLError, HTTPException, TimeoutError, ConnectionError):
             pass
         if attempt < 2:
