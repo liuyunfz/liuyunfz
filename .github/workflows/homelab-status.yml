@@ -25,6 +25,8 @@ on:
           - both
           - homelab
           - sub2api
+          - ai
+          - magpie-preview
           - expenses
 
 permissions: {}
@@ -67,6 +69,7 @@ jobs:
       - name: Select cards and seed the last successful versions
         id: plan
         env:
+          AI_SOURCE: ${{ vars.AI_ACTIVITY_SOURCE || 'sub2api' }}
           EVENT_NAME: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           OUTPUT_DIR: ${{ runner.temp }}/status-card-output
@@ -79,22 +82,34 @@ jobs:
 
           install -d -m 0700 "$OUTPUT_DIR"
 
+          if [[ "$REQUESTED_TARGET" == "magpie-preview" ]]; then
+            AI_SOURCE=magpie
+          elif [[ "$REQUESTED_TARGET" == "sub2api" && "$AI_SOURCE" != "sub2api" ]]; then
+            echo "::error::The legacy source is disabled. Use the ai target."
+            exit 1
+          fi
+          if [[ "$AI_SOURCE" != "sub2api" && "$AI_SOURCE" != "magpie" ]]; then
+            echo "::error::Unsupported AI activity source."
+            exit 1
+          fi
+          echo "ai_source=$AI_SOURCE" >>"$GITHUB_OUTPUT"
+
           refresh_homelab=false
-          refresh_sub2api=false
+          refresh_ai=false
           refresh_expenses=false
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
             case "$REQUESTED_TARGET" in
               both)
                 refresh_homelab=true
-                refresh_sub2api=true
+                refresh_ai=true
                 refresh_expenses=true
                 ;;
               homelab)
                 refresh_homelab=true
                 ;;
-              sub2api)
-                refresh_sub2api=true
+              sub2api|ai|magpie-preview)
+                refresh_ai=true
                 ;;
               expenses)
                 refresh_expenses=true
@@ -107,7 +122,7 @@ jobs:
           elif [[ "$EVENT_NAME" == "schedule" ]]; then
             case "$SCHEDULE_EXPRESSION" in
               "17,47 * * * *") refresh_homelab=true ;;
-              "23 3 * * *") refresh_sub2api=true; refresh_expenses=true ;;
+              "23 3 * * *") refresh_ai=true; refresh_expenses=true ;;
               *)
                 echo "::error::Unknown profile-card schedule."
                 exit 1
@@ -116,7 +131,7 @@ jobs:
           elif [[ "$EVENT_NAME" == "push" ]]; then
             # Refresh all sources on push, including after configuration changes.
             refresh_homelab=true
-            refresh_sub2api=true
+            refresh_ai=true
             refresh_expenses=true
           else
             echo "::error::Unsupported workflow event."
@@ -196,7 +211,7 @@ jobs:
           fi
           if [[ ! -f "$OUTPUT_DIR/sub2api-activity-dark.svg" ||
                 ! -f "$OUTPUT_DIR/sub2api-activity-light.svg" ]]; then
-            refresh_sub2api=true
+            refresh_ai=true
           fi
 
           if [[ ! -f "$OUTPUT_DIR/internet-costs-dark.svg" ||
@@ -207,7 +222,7 @@ jobs:
           {
             echo "base_sha=$base_sha"
             echo "refresh_homelab=$refresh_homelab"
-            echo "refresh_sub2api=$refresh_sub2api"
+            echo "refresh_ai=$refresh_ai"
             echo "refresh_expenses=$refresh_expenses"
           } >>"$GITHUB_OUTPUT"
 
@@ -289,7 +304,7 @@ jobs:
       - name: Generate AI gateway activity cards
         id: generate_sub2api
         continue-on-error: true
-        if: ${{ steps.plan.outputs.refresh_sub2api == 'true' }}
+        if: ${{ steps.plan.outputs.refresh_ai == 'true' && steps.plan.outputs.ai_source == 'sub2api' }}
         env:
           # A service root URL is accepted; the generator appends the fixed endpoint.
           OUTPUT_DIR: ${{ runner.temp }}/status-card-output
@@ -398,6 +413,27 @@ jobs:
             "$SUB2API_WORK_DIR/sub2api-activity-light.svg" \
             "$OUTPUT_DIR/"
 
+      - name: Generate Magpie activity cards
+        id: generate_magpie
+        continue-on-error: true
+        if: ${{ steps.plan.outputs.refresh_ai == 'true' && steps.plan.outputs.ai_source == 'magpie' }}
+        env:
+          MAGPIE_USAGE_URL: ${{ secrets.MAGPIE_USAGE_URL }}
+          MAGPIE_USAGE_TOKEN: ${{ secrets.MAGPIE_USAGE_TOKEN }}
+          MAGPIE_USAGE_USER: ${{ secrets.MAGPIE_USAGE_USER }}
+          OUTPUT_DIR: ${{ runner.temp }}/status-card-output
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          generator_log="$RUNNER_TEMP/magpie-generator.log"
+          trap ': >"$generator_log"' EXIT
+          if ! python -m scripts.generate_magpie_activity --output-dir "$OUTPUT_DIR" >"$generator_log" 2>&1; then
+            python scripts/report_card_diagnostics.py "$generator_log" --failed --annotate
+            echo "::error::Magpie generation failed; the published cards were left unchanged."
+            exit 1
+          fi
+
       - name: Generate internet expense cards
         id: generate_expenses
         continue-on-error: true
@@ -417,12 +453,15 @@ jobs:
 
       - name: Validate all publishable output
         id: validate
-        if: ${{ (steps.generate_homelab.outcome == 'success' || steps.generate_homelab.outcome == 'skipped') && (steps.generate_sub2api.outcome == 'success' || steps.generate_sub2api.outcome == 'skipped') && (steps.generate_expenses.outcome == 'success' || steps.generate_expenses.outcome == 'skipped') }}
+        if: ${{ (steps.generate_homelab.outcome == 'success' || steps.generate_homelab.outcome == 'skipped') && (steps.generate_sub2api.outcome == 'success' || steps.generate_sub2api.outcome == 'skipped') && (steps.generate_magpie.outcome == 'success' || steps.generate_magpie.outcome == 'skipped') && (steps.generate_expenses.outcome == 'success' || steps.generate_expenses.outcome == 'skipped') }}
         env:
           HOMELAB_ALIAS_SALT: ${{ secrets.HOMELAB_ALIAS_SALT }}
           KOMARI_BEARER_TOKEN: ${{ secrets.KOMARI_BEARER_TOKEN }}
           KOMARI_STATUS_URL: ${{ secrets.KOMARI_STATUS_URL }}
           OUTPUT_DIR: ${{ runner.temp }}/status-card-output
+          MAGPIE_USAGE_URL: ${{ secrets.MAGPIE_USAGE_URL }}
+          MAGPIE_USAGE_TOKEN: ${{ secrets.MAGPIE_USAGE_TOKEN }}
+          MAGPIE_USAGE_USER: ${{ secrets.MAGPIE_USAGE_USER }}
           SUB2API_ADMIN_API_KEY: ${{ secrets.SUB2API_ADMIN_API_KEY }}
           SUB2API_SNAPSHOT_URL: ${{ secrets.SUB2API_SNAPSHOT_URL }}
           SUB2API_WAF_BYPASS_TOKEN: ${{ secrets.SUB2API_WAF_BYPASS_TOKEN }}
@@ -442,7 +481,7 @@ jobs:
 
       - name: Publish the one-commit status-card branch
         id: publish_cards
-        if: ${{ steps.validate.outcome == 'success' }}
+        if: ${{ steps.validate.outcome == 'success' && inputs.target != 'magpie-preview' }}
         env:
           EXPECTED_REMOTE_SHA: ${{ steps.plan.outputs.base_sha }}
           GH_TOKEN: ${{ github.token }}
@@ -571,7 +610,7 @@ jobs:
             origin HEAD:refs/heads/status-card
 
       - name: Report a failed card source
-        if: ${{ !cancelled() && (steps.generate_homelab.outcome == 'failure' || steps.generate_sub2api.outcome == 'failure' || steps.generate_expenses.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.generate_homelab.outcome == 'failure' || steps.generate_sub2api.outcome == 'failure' || steps.generate_magpie.outcome == 'failure' || steps.generate_expenses.outcome == 'failure') }}
         run: |
           echo "::error::One or more requested card sources failed; no cards were published."
           exit 1
@@ -581,6 +620,7 @@ jobs:
         env:
           HOMELAB_OUTCOME: ${{ steps.generate_homelab.outcome }}
           EXPENSES_OUTCOME: ${{ steps.generate_expenses.outcome }}
+          MAGPIE_OUTCOME: ${{ steps.generate_magpie.outcome }}
           SUB2API_OUTCOME: ${{ steps.generate_sub2api.outcome }}
           VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
           PUBLISH_OUTCOME: ${{ steps.publish_cards.outcome }}
@@ -589,7 +629,7 @@ jobs:
           import os
           allowed = {"success", "failure", "skipped", "cancelled"}
           lines = ["### Card generation outcomes", "", "Use these outcomes, not the continue-on-error step badge.", ""]
-          for stage, key in (("Homelab", "HOMELAB_OUTCOME"), ("Sub2API", "SUB2API_OUTCOME"), ("Expenses", "EXPENSES_OUTCOME"), ("Validation", "VALIDATION_OUTCOME"), ("Publish", "PUBLISH_OUTCOME")):
+          for stage, key in (("Homelab", "HOMELAB_OUTCOME"), ("Sub2API", "SUB2API_OUTCOME"), ("Magpie", "MAGPIE_OUTCOME"), ("Expenses", "EXPENSES_OUTCOME"), ("Validation", "VALIDATION_OUTCOME"), ("Publish", "PUBLISH_OUTCOME")):
               outcome = os.environ.get(key, "")
               lines.append(f"- {stage}: {outcome if outcome in allowed else 'unknown'}")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:

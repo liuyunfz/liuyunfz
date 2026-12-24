@@ -5,7 +5,102 @@ JavaScript, switch chart windows, or display interactive chart tooltips. The AI
 card therefore shows 7D, 30D, and 90D together. The publisher retains exactly six
 SVG files in a single-root-commit branch, with no raw response or JSON artifact.
 
-## Data windows
+## Magpie migration
+
+The repository variable `AI_ACTIVITY_SOURCE` selects the live collector. Leaving it unset
+or setting it to `sub2api` preserves the existing workflow. The optional value
+`magpie` selects the read-only snapshot. Use manual target `ai` to refresh the
+configured source. Both use the original SVG filenames to preserve README links.
+Only one source contributes to a published window. Never add Sub2API counts to
+overlapping Magpie dates.
+
+### Private collector on macOS
+
+Use one trusted personal Magpie installation. Its ledger can already include
+other computers. Enable local session reading for the desired apps, including
+`antigravity` for desktop and `agy` for the CLI. Keep Google sign-in inside the
+official clients. No Google credentials or model proxy are required. Local logs
+do not reliably identify the paying account or measure subscription quota.
+
+From the repository root with Python 3.11+ and Magpie installed in Applications,
+preview the output without contacting the NAS.
+
+```sh
+python3 -m scripts.export_magpie --output-dir tmp/magpie-state
+python3 -m scripts.generate_magpie_activity --input tmp/magpie-state/ai-usage.json --output-dir tmp/magpie-preview
+```
+
+The exporter reads 121 rolling days of CSV in memory to cover 120 complete UTC+8
+days. One successful call with nonzero input, output, cache reads or cache writes
+counts once. Rejects, failed attempts and forwarded rows are excluded. Log rows
+can carry status 0. Reasoning and cache subcounts are already included.
+A named gateway caller or unexpected source stops export for review. Unnamed
+callers cannot be distinguished from personal use. Check the installation's
+scope before enabling publication.
+
+The 30-day ranking uses the served model, falling back to the ledger model.
+Versions in a recognized family are combined. The five named families with
+the most calls have separate call and token bars, scaled to the largest value
+in each column. Remaining or unknown models go into Other. Only fixed labels
+can reach the SVG. Per-family totals must reconcile with the last 30 days.
+Raw CSV, model IDs, account fields, project folders and session text stay off
+the publishing path.
+
+Create two sibling collections under the writer's WebDAV root.
+
+- `github-profile/ai-usage.json` contains 90 daily totals and 30-day family totals.
+- `github-profile-history/history.json` holds 120 days of totals, private to the writer.
+
+Use a dedicated writer where available. The installer defaults to the Mac's
+existing Magpie WebDAV config. It reads only the URL, username and password for
+WebDAV and pins the destination at installation. It never sends the sync
+passphrase. A separate private JSON file with keys `url`, `user` and `password`
+can be passed with `--webdav-config`. Keep it outside the repository with mode
+0600. Use HTTPS with a trusted certificate, authenticated GET, PUT, MOVE with
+overwrite, and DELETE of failed staging files. No redirects are followed.
+
+```sh
+python3 -m scripts.install_magpie_agent
+launchctl print "gui/$(id -u)/cn.6yfz.github-profile.magpie"
+tail -n 5 "$HOME/Library/Application Support/github-readme-build/export.log"
+```
+
+The user LaunchAgent runs at login and eight minutes past every hour. Sleep
+can delay export. Reinstall after reviewing collector changes or changing the
+destination. The installed copy is independent of branch changes. To stop
+scheduling, run `python3 -m scripts.install_magpie_agent --uninstall`. The state
+and log remain in Application Support.
+
+Each file is staged, verified, moved into place and read back. Identical reruns
+are skipped. The collector recovers the oldest day from its archive if Magpie's
+shared retention rolls it off. Unexpected losses on newer days, a malformed
+ledger or an empty 90-day window stop export. A calendar row with zero calls
+means no usage was recorded. Missing history before initial collection cannot
+be reconstructed. Check native synchronization separately after offline periods.
+
+### Later activation in GitHub Actions
+
+1. Provide a separate read-only HTTPS endpoint for the one snapshot. Keep guest
+   access disabled. For direct WebDAV, restrict a separate reader to the
+   snapshot collection with WebDAV read permission only. Confirm it cannot
+   reach the history or native Magpie folders. Use an exact-path GET proxy
+   if folder listing or access to temporary files must also be blocked.
+2. Configure Actions secrets `MAGPIE_USAGE_URL` (full HTTPS file URL, no query
+   or credentials) and `MAGPIE_USAGE_TOKEN` (read-only bearer token). For Basic
+   authentication, also set `MAGPIE_USAGE_USER` and use the reader's password
+   as the token. Never use the writer or Magpie sync passphrase in Actions.
+3. With the workflow on the default branch, run `magpie-preview`. It validates
+   all six SVGs without publishing or uploading artifacts. Compare matching
+   dates for a week, allowing for direct clients and differences in cache
+   accounting. The reader requires exactly 90 consecutive days through
+   yesterday and a snapshot generated today (UTC+8). A stale or invalid source
+   stops publication of the whole batch.
+4. Once coverage is confirmed, set `AI_ACTIVITY_SOURCE` to `magpie` and run
+   `ai`. This uses the complete Magpie window. Restore `sub2api` and rerun
+   `ai` to roll back while the legacy secrets remain available. Retire legacy
+   credentials and the WAF exception only after the rollback period.
+
+## Sub2API data windows
 
 All cards display update timestamps in UTC+8. The Sub2API collector requests
 90 completed Asia/Shanghai (UTC+8) calendar days, excluding today, with the
@@ -84,8 +179,8 @@ categories; the new network retry policy applies only to Sub2API.
 ## Refresh frequency
 
 - Homelab: minute 17 and 47 of every hour (48 scheduled attempts per day).
-- Sub2API: 03:23 UTC daily (11:23 Asia/Shanghai).
-- Expenses: 03:23 UTC daily, together with Sub2API.
+- Selected AI source: 03:23 UTC daily (11:23 Asia/Shanghai).
+- Expenses: 03:23 UTC daily, together with the selected AI source.
 - All three card types: manual `both` runs and matching generator/workflow/data pushes.
 - Expenses alone: manual `expenses` runs.
 

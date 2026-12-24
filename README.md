@@ -16,7 +16,7 @@
     <img
       src="https://raw.githubusercontent.com/liuyunfz/liuyunfz/status-card/sub2api-activity-light.svg"
       width="680"
-      alt="AI gateway requests and tokens over 7, 30 and 90 completed days"
+      alt="AI activity and token usage over 7, 30 and 90 completed days"
     >
   </picture>
 </p>

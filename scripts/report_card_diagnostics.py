@@ -27,6 +27,9 @@ ERRORS = {
     "status-card: could not render status card": "homelab: SVG rendering failed",
     "status-card: could not write status cards": "homelab: output write failed",
 }
+for category in ("configuration", "network", "response", "schema", "size", "counters", "empty",
+                 "coverage", "stale", "totals", "families", "generation"):
+    ERRORS[f"magpie: {category}"] = f"source=magpie category={category}"
 for filename in ("homelab-status-dark.svg", "homelab-status-light.svg",
                  "sub2api-activity-dark.svg", "sub2api-activity-light.svg"):
     for reason in ("expected a regular SVG file", "could not read generated SVG",
@@ -36,7 +39,7 @@ for filename in ("homelab-status-dark.svg", "homelab-status-light.svg",
                    "disallowed SVG element", "disallowed SVG attribute", "unsafe SVG content",
                    "accessibility metadata is missing"):
         ERRORS[f"status-card validation: {filename}: {reason}"] = f"validation: {filename}: {reason}"
-for reason in ("generated output directory is unavailable", "generated output does not contain exactly four cards"):
+for reason in ("generated output directory is unavailable", "generated output does not contain exactly six cards"):
     ERRORS[f"status-card validation: {reason}"] = f"validation: {reason}"
 
 

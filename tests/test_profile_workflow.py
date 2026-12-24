@@ -37,11 +37,25 @@ class ProfileWorkflowTests(unittest.TestCase):
             r"\s*- both\s*\n\s*- homelab\s*\n\s*- sub2api",
         )
         self.assertIn('"17,47 * * * *") refresh_homelab=true', self.text)
-        self.assertIn('"23 3 * * *") refresh_sub2api=true', self.text)
+        self.assertIn('"23 3 * * *") refresh_ai=true', self.text)
         self.assertRegex(
             self.text,
-            r'(?s)\[\[ "\$EVENT_NAME" == "push" \]\].*?refresh_homelab=true\s+refresh_sub2api=true\s+refresh_expenses=true\s+else',
+            r'(?s)\[\[ "\$EVENT_NAME" == "push" \]\].*?refresh_homelab=true\s+refresh_ai=true\s+refresh_expenses=true\s+else',
         )
+
+    def test_magpie_is_opt_in_and_preview_never_publishes(self):
+        self.assertIn("vars.AI_ACTIVITY_SOURCE || 'sub2api'", self.text)
+        self.assertIn("steps.plan.outputs.ai_source == 'magpie'", self.text)
+        self.assertIn("steps.plan.outputs.ai_source == 'sub2api'", self.text)
+        self.assertIn("steps.generate_magpie.outcome == 'failure'", self.text)
+        self.assertIn("steps.generate_magpie.outcome == 'success'", self.text)
+        self.assertIn("steps.validate.outcome == 'success' && inputs.target != 'magpie-preview'", self.text)
+        job = self.text.split("id: generate_magpie")[1].split("      - name:")[0]
+        self.assertIn("python -m scripts.generate_magpie_activity", job)
+        self.assertNotIn("SUB2API_ADMIN_API_KEY", job)
+        for name in ("MAGPIE_USAGE_TOKEN", "MAGPIE_USAGE_USER", "MAGPIE_USAGE_URL"):
+            self.assertIn("secrets." + name, job)
+        self.assertNotIn("webdav-config", self.text)
 
     def test_generates_and_publishes_exactly_six_named_cards(self) -> None:
         self.assertIn("scripts/generate_homelab_status.py", self.text)
@@ -74,7 +88,7 @@ class ProfileWorkflowTests(unittest.TestCase):
         self.assertLess(validate_index, publish_index)
         self.assertIn("git show \"$fetched_sha:$expected_file\"", self.text)
         self.assertIn("refresh_homelab=true", self.text)
-        self.assertIn("refresh_sub2api=true", self.text)
+        self.assertIn("refresh_ai=true", self.text)
         self.assertGreaterEqual(
             self.text.count("the published cards were left unchanged"), 3
         )
