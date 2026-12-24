@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from html import escape
 import os
 import tempfile
 import xml.etree.ElementTree as ET
@@ -224,7 +225,7 @@ def weekly_daily_averages(values: Sequence[int]) -> list[float]:
 
 
 def _ranking(rows: tuple[tuple[str, int, int], ...], theme: Theme) -> list[str]:
-    """Display only labels selected by the exporter and resolved by the reader."""
+    """Display the full served model ID, keeping the version visible."""
     lines = [
         f'<line x1="24" y1="306" x2="654" y2="306" stroke="{theme.grid}"/>',
         f'<text x="24" y="327" font-size="12" class="metric" fill="{theme.text}">30D · Top models by calls</text>',
@@ -236,10 +237,11 @@ def _ranking(rows: tuple[tuple[str, int, int], ...], theme: Theme) -> list[str]:
         return lines
     for i, (label, calls, tokens) in enumerate(rows):
         y = 351 + i * 24
+        size = min(12, 163 / (0.66 * len(label)))
         rank = str(i + 1) if label != "Other" else "–"
         lines.extend([
             f'<text x="24" y="{y}" font-size="11" fill="{theme.muted}">{rank}</text>',
-            f'<text x="46" y="{y}" font-size="12" class="metric" fill="{theme.text}">{label}</text>',
+            f'<text x="46" y="{y}" font-size="{size:.1f}" class="metric" fill="{theme.text}">{escape(label)}</text>',
         ])
         for col, left, right, color, value in (
             (1, 219, 425, theme.requests, calls), (2, 449, 654, theme.tokens, tokens)

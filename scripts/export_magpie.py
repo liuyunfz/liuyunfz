@@ -1,4 +1,4 @@
-"""Mac-only exporter. No raw CSV, account data or arbitrary model labels leave the process."""
+"""Personal Magpie exporter. No raw CSV, account data or arbitrary model labels leave the process."""
 
 import argparse
 import base64
@@ -17,27 +17,12 @@ from urllib.error import HTTPError
 from urllib.request import Request, build_opener
 
 from .activity import DISPLAY_TIMEZONE
-from .magpie_snapshot import LIMIT, NoRedirect, SnapshotError, check_https, decode, parse
+from .magpie_snapshot import LIMIT, NoRedirect, SnapshotError, check_https, decode, parse, public_model
 
-MAGPIE = "/Applications/magpie.app/Contents/MacOS/magpie"
+MAGPIE = "/Applications/magpie.app/Contents/MacOS/magpie" if sys.platform == "darwin" else "magpie"
 TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 FLAGS = ("error", "rejected", "handed_on")
 REQUIRED = {*TOKENS, *FLAGS, "time", "served_model", "model", "source", "caller_key_id", "caller_key_name"}
-PATTERNS = (
-    r"gpt-\d+(?:\.\d+)?-(astra|sol|terra|luna)",
-    r"gemini-\d+(?:\.\d+)?-(carbon|neon|argon)",
-    r"claude-(opus|sonnet)(?:-\d+)*(?:-low|-medium|-high|-max)?",
-)
-
-
-def family_of(name):
-    for pattern in PATTERNS:
-        match = re.fullmatch(pattern, name.lower())
-        if match:
-            return match[1]
-    if re.fullmatch(r"deepseek-v\d+(?:\.\d+)?-flash", name.lower()):
-        return "deepseek-flash"
-    return "other"
 
 
 def collect(stream, now):
@@ -45,7 +30,7 @@ def collect(stream, now):
     today = now.date()
     days = {(today - timedelta(days=n)).isoformat(): {"calls": 0, "tokens": 0}
             for n in range(120, 0, -1)}
-    families = {}
+    models = {}
     reader = csv.DictReader(stream, strict=True)
     columns = reader.fieldnames or []
     if len(set(columns)) != len(columns) or not REQUIRED.issubset(columns):
@@ -70,14 +55,14 @@ def collect(stream, now):
             continue
         buckets = [days[day.isoformat()]]
         if age <= 30:
-            family = family_of(row["served_model"] or row["model"])
-            buckets.append(families.setdefault(family, {"calls": 0, "tokens": 0}))
+            model = public_model(row["served_model"] or row["model"])
+            buckets.append(models.setdefault(model, {"calls": 0, "tokens": 0}))
         for bucket in buckets:
             bucket["calls"] += 1
             bucket["tokens"] += total
     history = [dict(date=k, **v) for k, v in days.items()]
-    data = dict(schema_version=1, timezone="Asia/Shanghai", generated_at=now.isoformat(timespec="seconds"),
-                through=history[-1]["date"], days=history[-90:], families_30d=families)
+    data = dict(schema_version=2, timezone="Asia/Shanghai", generated_at=now.isoformat(timespec="seconds"),
+                through=history[-1]["date"], days=history[-90:], models_30d=models)
     parse(data, now)
     return data, history
 
@@ -183,6 +168,8 @@ def export(directory, dav=None):
     data["days"] = history[-90:]
     parse(data, now)
     raw = encode(data)
+    if len(raw) > LIMIT:
+        raise SnapshotError("size")
     if dav:
         if old != encode(history):
             dav.replace(history_name, encode(history))

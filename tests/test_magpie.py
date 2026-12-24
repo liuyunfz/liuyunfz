@@ -41,7 +41,7 @@ class MagpieTests(unittest.TestCase):
         result = parse(data, NOW)
         self.assertEqual(len(history), 120)
         self.assertEqual((result.total_requests, result.total_tokens), (2, 190))
-        self.assertEqual(result.ranking, (("Gemini · Neon", 1, 95),))
+        self.assertEqual(result.ranking, (("gemini-4-neon", 1, 95),))
         self.assertEqual(history[29]["calls"], 1)
         self.assertEqual(result.points[0].requests, 1)
         self.assertEqual(result.points[-1].requests, 1)
@@ -51,32 +51,42 @@ class MagpieTests(unittest.TestCase):
                           {k: "0" for k in exporter.TOKENS})
         self.assertEqual(parse(data, NOW).total_requests, 1)
 
-    def test_served_family_not_requested_or_unknown_labels(self):
+    def test_original_served_models_and_ledger_fallback_are_distinct(self):
         data, _ = collect({"served_model": "gpt-6.2-astra"}, {"served_model": "gpt-6.3-astra"},
                           {"served_model": ""}, {"served_model": 'demo/gpt-6-astra'},
                           {"served_model": '<script>unsafe</script>'})
         result = parse(data, NOW)
-        self.assertEqual(result.ranking, (("GPT · Astra", 3, 285), ("Other", 2, 190)))
-        for text in ("example.org", "unsafe", "secret", "demo", "gpt-6"):
+        self.assertEqual(result.ranking, (
+            ("gpt-6-astra", 1, 95), ("gpt-6.2-astra", 1, 95), ("gpt-6.3-astra", 1, 95),
+            ("Other", 2, 190),
+        ))
+        for text in ("example.org", "unsafe", "secret", "demo", "script"):
             self.assertNotIn(text, json.dumps(data))
 
-    def test_top_five_other_and_svg_validation(self):
+    def test_top_six_other_and_svg_validation(self):
         values = ["gpt-6-astra", "gemini-4-carbon", "gpt-6-sol", "deepseek-v4.1-flash",
                   "gemini-4-neon", "claude-opus-5-5-medium", "custom/private"]
         data, _ = collect(*[{"served_model": v} for i, v in enumerate(values) for _ in range(7-i)])
         result = parse(data, NOW)
-        self.assertEqual(len(result.ranking), 6)
-        self.assertEqual(result.ranking[-1], ("Other", 3, 285))
+        self.assertEqual(len(result.ranking), 7)
+        self.assertEqual(result.ranking[-1], ("Other", 1, 95))
         self.assertEqual(sum(r[1] for r in result.ranking), 28)
         with tempfile.TemporaryDirectory() as folder:
             cards = activity.build_cards(result, generated_at=NOW)
             activity.write_cards_atomically(cards, Path(folder))
             for filename, svg in cards.items():
-                self.assertIn("GPT · Astra", svg)
-                self.assertIn("Gemini · Neon", svg)
+                self.assertIn("gpt-6-astra", svg)
+                self.assertIn("gemini-4-neon", svg)
                 self.assertNotIn("custom", svg)
                 self.assertNotIn("Sub2API", svg)
                 validate_card(Path(folder) / filename, ())
+
+    def test_model_ids_preserve_versions_and_reject_private_labels(self):
+        for label in ("gpt-7.4-future", "gemini-4-neon", "claude-opus-5-5-medium", "Qwen3.5-Plus"):
+            self.assertEqual(exporter.public_model(label), label)
+        for label in ("", "private-123", "foo@example.org", "gpt-6-user-123", "gpt-6-abc/path",
+                      "gpt-6-" + "a"*32, "gpt-6\n", "gpt-6<unsafe>", "gpt-6-internal"):
+            self.assertEqual(exporter.public_model(label), "Other")
 
     def test_empty_month_is_allowed_but_empty_ledger_is_not(self):
         data, _ = collect({"time": "2026-10-02T10:00:00Z"})
@@ -109,8 +119,8 @@ class MagpieTests(unittest.TestCase):
             lambda d: d["days"][2].update(extra="private"),
             lambda d: d["days"][-1].update(calls=True),
             lambda d: d["days"][-1].update(tokens=-1),
-            lambda d: d["families_30d"].update(private={"calls": 1, "tokens": 2}),
-            lambda d: d["families_30d"]["neon"].update(tokens=999),
+            lambda d: d["models_30d"].update(private={"calls": 1, "tokens": 2}),
+            lambda d: d["models_30d"]["gemini-4-neon"].update(tokens=999),
         ):
             data, _ = collect({})
             mutation(data)

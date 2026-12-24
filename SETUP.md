@@ -14,6 +14,32 @@ configured source. Both use the original SVG filenames to preserve README links.
 Only one source contributes to a published window. Never add Sub2API counts to
 overlapping Magpie dates.
 
+### Multiple computers
+
+Use the same private Magpie WebDAV location and passphrase on each personal
+device. Enable **Usage** on each one and grant local session access where
+needed. Review the sync categories before connecting a new device. Provider
+keys, settings, libraries and sign-ins are separate from usage. Never clone the
+device identity or copy the entire Magpie data directory between machines.
+
+Run the exporter on **one** computer only. Its `magpie usage --csv` ledger already
+contains imported devices after native sync. Adding exports from multiple
+computers would count shared calls several times. A device that has not
+uploaded yet will be missing until sync and a later export. The first day of
+multi-device history may be incomplete when upstream retention has expired.
+
+To move collection to a trusted, always-on Linux NAS, run Magpie with usage
+sync enabled under a dedicated local account. Use Python 3.11+ and put the
+Magpie CLI on that account's PATH. Verify the account's ledger against the
+Mac's on matching dates with `python3 -m scripts.export_magpie --output-dir
+tmp/nas-preview`. Check the 30-day model totals and the last 89 completed
+days. Stop the Mac job only after validating imports, then schedule the same
+export command with a persistent private output directory and the dedicated
+`--webdav-config` on the NAS. The existing history archive covers the oldest
+day during handoff. Keep the server's native sync configuration private.
+GitHub needs only the final snapshot. Never grant it the native sync
+passphrase, device logs, provider credentials or write permissions.
+
 ### Private collector on macOS
 
 Use one trusted personal Magpie installation. Its ledger can already include
@@ -38,17 +64,18 @@ A named gateway caller or unexpected source stops export for review. Unnamed
 callers cannot be distinguished from personal use. Check the installation's
 scope before enabling publication.
 
-The 30-day ranking uses the served model, falling back to the ledger model.
-Versions in a recognized family are combined. The five named families with
-the most calls have separate call and token bars, scaled to the largest value
-in each column. Remaining or unknown models go into Other. Only fixed labels
-can reach the SVG. Per-family totals must reconcile with the last 30 days.
-Raw CSV, model IDs, account fields, project folders and session text stay off
-the publishing path.
+Snapshot schema 2 includes `models_30d`. The key is the exact served model
+ID or, when absent, the ledger model ID. Versions and suffixes stay distinct.
+The reader in Actions ranks the top six by calls, with tokens and ID as tie
+breakers. Other covers lower-ranked models and IDs outside the permitted
+format. Per-model totals must reconcile with the last 30 complete days.
+The format filter excludes paths and unknown prefixes. Public-looking aliases
+can still be displayed, so keep private names out of model IDs. Neither raw
+CSV nor account fields, project folders or session text belong in the snapshot.
 
 Create two sibling collections under the writer's WebDAV root.
 
-- `github-profile/ai-usage.json` contains 90 daily totals and 30-day family totals.
+- `github-profile/ai-usage.json` contains 90 daily totals and 30-day model totals.
 - `github-profile-history/history.json` holds 120 days of totals, private to the writer.
 
 Use a dedicated writer where available. The installer defaults to the Mac's
@@ -60,7 +87,7 @@ can be passed with `--webdav-config`. Keep it outside the repository with mode
 overwrite, and DELETE of failed staging files. No redirects are followed.
 
 ```sh
-python3 -m scripts.install_magpie_agent
+python3 -m scripts.install_magpie_agent --webdav-config "$HOME/.config/magpie/profile-writer.json"
 launchctl print "gui/$(id -u)/cn.6yfz.github-profile.magpie"
 tail -n 5 "$HOME/Library/Application Support/github-readme-build/export.log"
 ```

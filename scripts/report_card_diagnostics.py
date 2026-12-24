@@ -29,7 +29,7 @@ ERRORS = {
 }
 for category in ("authentication", "forbidden", "missing", "method", "unavailable", "redirect",
                  "content_type", "configuration", "network", "response", "schema", "size", "counters", "empty",
-                 "coverage", "stale", "totals", "families", "generation"):
+                 "coverage", "stale", "totals", "models", "generation"):
     ERRORS[f"magpie: {category}"] = f"source=magpie category={category}"
 for filename in ("homelab-status-dark.svg", "homelab-status-light.svg",
                  "sub2api-activity-dark.svg", "sub2api-activity-light.svg"):

@@ -9,19 +9,25 @@ from urllib.request import HTTPRedirectHandler
 from .activity import ActivityPoint, ActivitySnapshot, DISPLAY_TIMEZONE
 
 LIMIT = 64 * 1024
-PUBLIC_NAMES = {
-    "astra": "GPT · Astra",
-    "sol": "GPT · Sol",
-    "terra": "GPT · Terra",
-    "luna": "GPT · Luna",
-    "neon": "Gemini · Neon",
-    "carbon": "Gemini · Carbon",
-    "argon": "Gemini · Argon",
-    "opus": "Claude Opus",
-    "sonnet": "Claude Sonnet",
-    "deepseek-flash": "DeepSeek Flash",
-    "other": "Other",
-}
+# Only public-looking model IDs can be sent to the profile. Preserve spelling,
+# version, and suffixes. This format check cannot identify every custom alias.
+MODEL_ID = re.compile(
+    r"(?:gpt|gemini|claude|deepseek|qwen|mistral|grok|llama|kimi|glm|hy|mimo|codex|o[134])"
+    r"[0-9]*(?:[-._][a-z0-9]+)+", re.ASCII | re.IGNORECASE
+)
+PRIVATE_LABEL = re.compile(
+    r"[a-z0-9]{18}|(?:^|[-._])(?:private|internal|secret|key|token|route|user|sk)(?:[-._]|$)",
+    re.ASCII | re.IGNORECASE,
+)
+TOP_MODELS = 6
+
+
+def public_model(name):
+    if (isinstance(name, str) and len(name) <= 40 and MODEL_ID.fullmatch(name)
+            and re.search(r"[0-9]", name)
+            and not PRIVATE_LABEL.search(name)):
+        return name
+    return "Other"
 
 
 class SnapshotError(ValueError):
@@ -72,8 +78,8 @@ def _counts(obj):
 
 
 def parse(data, now):
-    _fields(data, ("schema_version", "timezone", "generated_at", "through", "days", "families_30d"))
-    if (type(data["schema_version"]) is not int or data["schema_version"] != 1
+    _fields(data, ("schema_version", "timezone", "generated_at", "through", "days", "models_30d"))
+    if (type(data["schema_version"]) is not int or data["schema_version"] != 2
             or data["timezone"] != "Asia/Shanghai" or type(data["generated_at"]) is not str):
         raise SnapshotError("schema")
     today = now.astimezone(DISPLAY_TIMEZONE).date()
@@ -98,20 +104,22 @@ def parse(data, now):
         points.append(ActivityPoint(day, calls, 0, 0, 0, 0, tokens))
     if not any(p.requests for p in points):
         raise SnapshotError("empty")
-    families = data["families_30d"]
-    if type(families) is not dict or not families.keys() <= PUBLIC_NAMES.keys():
-        raise SnapshotError("families")
+    models = data["models_30d"]
+    if type(models) is not dict:
+        raise SnapshotError("models")
     rows = []
-    for family, obj in families.items():
+    for name, obj in models.items():
+        if public_model(name) != name:
+            raise SnapshotError("models")
         _fields(obj, ("calls", "tokens"))
         calls, tokens = _counts(obj)
         if not calls:
             raise SnapshotError("counters")
-        rows.append((PUBLIC_NAMES[family], calls, tokens))
+        rows.append((name, calls, tokens))
     if (sum(r[1] for r in rows) != sum(p.requests for p in points[-30:])
             or sum(r[2] for r in rows) != sum(p.total_tokens for p in points[-30:])):
         raise SnapshotError("totals")
-    ranked = sorted((r for r in rows if r[0] != "Other"), key=lambda r: (-r[1], -r[2], r[0]))[:5]
+    ranked = sorted((r for r in rows if r[0] != "Other"), key=lambda r: (-r[1], -r[2], r[0]))[:TOP_MODELS]
     rest = [r for r in rows if r not in ranked]
     if rest:
         ranked.append(("Other", sum(r[1] for r in rest), sum(r[2] for r in rest)))
