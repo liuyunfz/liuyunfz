@@ -5,42 +5,53 @@ JavaScript, switch chart windows, or display interactive chart tooltips. The AI
 card therefore shows 7D, 30D, and 90D together. The publisher retains exactly six
 SVG files in a single-root-commit branch, with no raw response or JSON artifact.
 
-## Magpie migration
+## Native Magpie usage on GitHub Actions
 
-The repository variable `AI_ACTIVITY_SOURCE` selects the live collector. Leaving it unset
-or setting it to `sub2api` preserves the existing workflow. The optional value
-`magpie` selects the read-only snapshot. Use manual target `ai` to refresh the
-configured source. Both use the original SVG filenames to preserve README links.
-Only one source contributes to a published window. Never add Sub2API counts to
-overlapping Magpie dates.
+Set the repository variable `AI_ACTIVITY_SOURCE` to `magpie-webdav` for direct
+collection. Manual target `ai` refreshes the configured source. The scheduled
+run starts at 03:23 UTC (11:23 in Shanghai). All sources use the same SVG
+filenames. Only one source contributes to a given window.
 
-### Multiple computers
+1. Enable Magpie usage sync to the same private WebDAV location with the same
+   passphrase on every personal computer. Keep separate device IDs. Do not
+   clone the data directory. Each device uploads its own calls. No exporter
+   or additional scheduled job is needed. Review the other sync categories
+   separately before adding devices.
+2. Give a dedicated WebDAV user read-only access rooted at the native
+   `magpie/usage` folder. Only Depth 1 PROPFIND and GET are needed. Keep
+   configuration backups inaccessible. The folder may also contain quota and
+   agent files, which the reader skips.
+3. Create the GitHub environment `magpie-sync` with an explicit branch rule
+   allowing only `master`. Set four environment secrets, `MAGPIE_DAV_URL`
+   (HTTPS collection ending in / as seen by the restricted user),
+   `MAGPIE_DAV_USER`, `MAGPIE_DAV_PASSWORD` and `MAGPIE_SYNC_PASSPHRASE`.
+   The passphrase can also decrypt configuration backups. Restrict who can
+   change default-branch code or workflow definitions. Keep the original
+   WebDAV writer credentials off GitHub.
+4. Run `magpie-preview` on master to validate without publishing. Compare
+   against a synced Magpie ledger before switching sources and running `ai`.
+   On macOS stop a previous exporter with
+   `python3 -m scripts.install_magpie_agent --uninstall` after verification.
 
-Use the same private Magpie WebDAV location and passphrase on each personal
-device. Enable **Usage** on each one and grant local session access where
-needed. Review the sync categories before connecting a new device. Provider
-keys, settings, libraries and sign-ins are separate from usage. Never clone the
-device identity or copy the entire Magpie data directory between machines.
+The reader uses Ubuntu's system Python with python3-cryptography. It verifies
+each Magpie v1 envelope and device/date pair in memory. The workflow saves
+no history or raw files. Corrupt files or unreadable usage stop publication.
+The 7, 30 and 90-day windows end yesterday in UTC+8. Missing days count as
+zero. Native retention includes today, so the oldest completed day may be
+absent. Offline devices contribute after upload and the next run.
 
-Run the exporter on **one** computer only. Its `magpie usage --csv` ledger already
-contains imported devices after native sync. Adding exports from multiple
-computers would count shared calls several times. A device that has not
-uploaded yet will be missing until sync and a later export. The first day of
-multi-device history may be incomplete when upstream retention has expired.
+Reported plugin calls with the same request ID count once, preferring a
+gateway record where available. Ordinary calls on different computers count
+independently. Ranking keeps full public served model IDs, with a fallback to
+the logged model. It shows the top six by call count plus Other, including
+input, output, cache reads and cache writes. Enable local session access for
+`antigravity` and/or `agy` in Magpie. The card counts recorded usage and
+cannot establish a paying Google account or remaining quota.
 
-To move collection to a trusted, always-on Linux NAS, run Magpie with usage
-sync enabled under a dedicated local account. Use Python 3.11+ and put the
-Magpie CLI on that account's PATH. Verify the account's ledger against the
-Mac's on matching dates with `python3 -m scripts.export_magpie --output-dir
-tmp/nas-preview`. Check the 30-day model totals and the last 89 completed
-days. Stop the Mac job only after validating imports, then schedule the same
-export command with a persistent private output directory and the dedicated
-`--webdav-config` on the NAS. The existing history archive covers the oldest
-day during handoff. Keep the server's native sync configuration private.
-GitHub needs only the final snapshot. Never grant it the native sync
-passphrase, device logs, provider credentials or write permissions.
+### Optional legacy snapshot exporter on macOS
 
-### Private collector on macOS
+The old `magpie` source requires a fresh aggregate from one exporter. Leave
+it disabled when using native WebDAV. An unset source defaults to `sub2api`.
 
 Use one trusted personal Magpie installation. Its ledger can already include
 other computers. Enable local session reading for the desired apps, including
@@ -105,8 +116,6 @@ ledger or an empty 90-day window stop export. A calendar row with zero calls
 means no usage was recorded. Missing history before initial collection cannot
 be reconstructed. Check native synchronization separately after offline periods.
 
-### Later activation in GitHub Actions
-
 1. Provide a separate read-only HTTPS endpoint for the one snapshot. Keep guest
    access disabled. For direct WebDAV, restrict a separate reader to the
    snapshot collection with WebDAV read permission only. Confirm it cannot
@@ -115,17 +124,11 @@ be reconstructed. Check native synchronization separately after offline periods.
 2. Configure Actions secrets `MAGPIE_USAGE_URL` (full HTTPS file URL, no query
    or credentials) and `MAGPIE_USAGE_TOKEN` (read-only bearer token). For Basic
    authentication, also set `MAGPIE_USAGE_USER` and use the reader's password
-   as the token. Never use the writer or Magpie sync passphrase in Actions.
-3. With the workflow on the default branch, run `magpie-preview`. It validates
-   all six SVGs without publishing or uploading artifacts. Compare matching
-   dates for a week, allowing for direct clients and differences in cache
-   accounting. The reader requires exactly 90 consecutive days through
-   yesterday and a snapshot generated today (UTC+8). A stale or invalid source
-   stops publication of the whole batch.
-4. Once coverage is confirmed, set `AI_ACTIVITY_SOURCE` to `magpie` and run
-   `ai`. This uses the complete Magpie window. Restore `sub2api` and rerun
-   `ai` to roll back while the legacy secrets remain available. Retire legacy
-   credentials and the WAF exception only after the rollback period.
+   as the token. Keep the writer credentials local.
+3. To roll back, restart the exporter first and confirm the snapshot was
+   generated today in UTC+8. Set `AI_ACTIVITY_SOURCE` to `magpie` and run
+   `ai`. For the original gateway source, choose `sub2api` while its
+   credentials remain available.
 
 ## Sub2API data windows
 

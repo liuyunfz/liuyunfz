@@ -44,7 +44,10 @@ jobs:
     # A manual run from another ref must not publish with default-branch secrets.
     if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
+    environment:
+      name: magpie-sync
+      deployment: false
 
     permissions:
       contents: write
@@ -64,7 +67,11 @@ jobs:
           python-version: "3.13"
 
       - name: Test the sanitizers and renderers
-        run: python -m unittest discover -s tests -p "test_*.py"
+        run: |
+          python -m unittest discover -s tests -p "test_*.py"
+          # Use Ubuntu's python3-cryptography for native Magpie, including its tests.
+          /usr/bin/python3 -c "import cryptography"
+          /usr/bin/python3 -m unittest tests.test_magpie_webdav
 
       - name: Select cards and seed the last successful versions
         id: plan
@@ -83,12 +90,12 @@ jobs:
           install -d -m 0700 "$OUTPUT_DIR"
 
           if [[ "$REQUESTED_TARGET" == "magpie-preview" ]]; then
-            AI_SOURCE=magpie
+            AI_SOURCE=magpie-webdav
           elif [[ "$REQUESTED_TARGET" == "sub2api" && "$AI_SOURCE" != "sub2api" ]]; then
             echo "::error::The legacy source is disabled. Use the ai target."
             exit 1
           fi
-          if [[ "$AI_SOURCE" != "sub2api" && "$AI_SOURCE" != "magpie" ]]; then
+          if [[ "$AI_SOURCE" != "sub2api" && "$AI_SOURCE" != "magpie" && "$AI_SOURCE" != "magpie-webdav" ]]; then
             echo "::error::Unsupported AI activity source."
             exit 1
           fi
@@ -413,6 +420,22 @@ jobs:
             "$SUB2API_WORK_DIR/sub2api-activity-light.svg" \
             "$OUTPUT_DIR/"
 
+      - name: Read native Magpie usage and render cards
+        id: native_magpie
+        continue-on-error: true
+        if: ${{ steps.plan.outputs.refresh_ai == 'true' && steps.plan.outputs.ai_source == 'magpie-webdav' }}
+        env:
+          MAGPIE_DAV_URL: ${{ secrets.MAGPIE_DAV_URL }}
+          MAGPIE_DAV_USER: ${{ secrets.MAGPIE_DAV_USER }}
+          MAGPIE_DAV_PASSWORD: ${{ secrets.MAGPIE_DAV_PASSWORD }}
+          MAGPIE_SYNC_PASSPHRASE: ${{ secrets.MAGPIE_SYNC_PASSPHRASE }}
+          OUTPUT_DIR: ${{ runner.temp }}/status-card-output
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          /usr/bin/python3 -m scripts.magpie_webdav
+
       - name: Generate Magpie activity cards
         id: generate_magpie
         continue-on-error: true
@@ -453,7 +476,7 @@ jobs:
 
       - name: Validate all publishable output
         id: validate
-        if: ${{ (steps.generate_homelab.outcome == 'success' || steps.generate_homelab.outcome == 'skipped') && (steps.generate_sub2api.outcome == 'success' || steps.generate_sub2api.outcome == 'skipped') && (steps.generate_magpie.outcome == 'success' || steps.generate_magpie.outcome == 'skipped') && (steps.generate_expenses.outcome == 'success' || steps.generate_expenses.outcome == 'skipped') }}
+        if: ${{ (steps.generate_homelab.outcome == 'success' || steps.generate_homelab.outcome == 'skipped') && (steps.generate_sub2api.outcome == 'success' || steps.generate_sub2api.outcome == 'skipped') && (steps.native_magpie.outcome == 'success' || steps.native_magpie.outcome == 'skipped') && (steps.generate_magpie.outcome == 'success' || steps.generate_magpie.outcome == 'skipped') && (steps.generate_expenses.outcome == 'success' || steps.generate_expenses.outcome == 'skipped') }}
         env:
           HOMELAB_ALIAS_SALT: ${{ secrets.HOMELAB_ALIAS_SALT }}
           KOMARI_BEARER_TOKEN: ${{ secrets.KOMARI_BEARER_TOKEN }}
@@ -610,7 +633,7 @@ jobs:
             origin HEAD:refs/heads/status-card
 
       - name: Report a failed card source
-        if: ${{ !cancelled() && (steps.generate_homelab.outcome == 'failure' || steps.generate_sub2api.outcome == 'failure' || steps.generate_magpie.outcome == 'failure' || steps.generate_expenses.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.generate_homelab.outcome == 'failure' || steps.generate_sub2api.outcome == 'failure' || steps.native_magpie.outcome == 'failure' || steps.generate_magpie.outcome == 'failure' || steps.generate_expenses.outcome == 'failure') }}
         run: |
           echo "::error::One or more requested card sources failed; no cards were published."
           exit 1
@@ -620,7 +643,7 @@ jobs:
         env:
           HOMELAB_OUTCOME: ${{ steps.generate_homelab.outcome }}
           EXPENSES_OUTCOME: ${{ steps.generate_expenses.outcome }}
-          MAGPIE_OUTCOME: ${{ steps.generate_magpie.outcome }}
+          MAGPIE_OUTCOME: ${{ steps.native_magpie.outcome != 'skipped' && steps.native_magpie.outcome || steps.generate_magpie.outcome }}
           SUB2API_OUTCOME: ${{ steps.generate_sub2api.outcome }}
           VALIDATION_OUTCOME: ${{ steps.validate.outcome }}
           PUBLISH_OUTCOME: ${{ steps.publish_cards.outcome }}

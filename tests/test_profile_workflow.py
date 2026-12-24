@@ -57,6 +57,20 @@ class ProfileWorkflowTests(unittest.TestCase):
             self.assertIn("secrets." + name, job)
         self.assertNotIn("webdav-config", self.text)
 
+    def test_native_magpie_only_decrypts_in_one_step(self):
+        self.assertIn("name: magpie-sync", self.text)
+        self.assertIn("AI_SOURCE=magpie-webdav", self.text)
+        native = self.text.split("id: native_magpie")[1].split("      - name:")[0]
+        self.assertIn("steps.plan.outputs.refresh_ai == 'true'", native)
+        self.assertIn("python3 -m scripts.magpie_webdav", native)
+        for name in ("DAV_URL", "DAV_USER", "DAV_PASSWORD", "SYNC_PASSPHRASE"):
+            secret = "secrets.MAGPIE_" + name
+            self.assertEqual(self.text.count(secret), 1)
+            self.assertIn(secret, native)
+        self.assertNotIn("actions/cache", self.text)
+        self.assertIn("steps.native_magpie.outcome == 'failure'", self.text)
+        self.assertIn("steps.native_magpie.outcome == 'skipped'", self.text)
+
     def test_generates_and_publishes_exactly_six_named_cards(self) -> None:
         self.assertIn("scripts/generate_homelab_status.py", self.text)
         self.assertIn("scripts/generate_sub2api_activity.py", self.text)
