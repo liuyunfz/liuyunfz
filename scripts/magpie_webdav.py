@@ -27,23 +27,38 @@ from .magpie_snapshot import NoRedirect, SnapshotError, _unique, check_https, pa
 USAGE = re.compile(r"([a-f0-9]{8,64})-([0-9]{4}-[0-9]{2}-[0-9]{2})\.magpie-usage")
 MAX_FILE = 16 * 1024 * 1024
 MAX_DAY = 64 * 1024 * 1024
+# Include temporary DAV locks and gateway errors returned by reverse proxies.
+RETRYABLE_HTTP = {408, 423, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
 
 
 def filenames(xml, root, today):
     if b"<!DOCTYPE" in xml or b"\0" in xml:
-        raise SnapshotError("listing")
+        raise SnapshotError("listing XML validation")
+    try:
+        listing = ElementTree.fromstring(xml)
+    except (ElementTree.ParseError, ValueError, LookupError):
+        raise SnapshotError("listing XML validation") from None
     directory = urlsplit(root).path
     names = set()
-    for href in ElementTree.fromstring(xml).findall("{DAV:}response/{DAV:}href"):
-        path = urlsplit(href.text).path
+    for href in listing.findall("{DAV:}response/{DAV:}href"):
+        if not href.text:
+            raise SnapshotError("listing path validation")
+        try:
+            path = urlsplit(href.text).path
+        except ValueError:
+            raise SnapshotError("listing path validation") from None
         name = unquote(path.rsplit("/", 1)[-1])
         if not name.endswith(".magpie-usage"):
             continue
         match = USAGE.fullmatch(name)
         if not match or path.rpartition("/")[0] + "/" != directory:
-            raise SnapshotError("listing")
+            raise SnapshotError("listing path validation")
         # File dates are local to each computer. Bucket the actual instants later.
-        if -1 <= (today - date.fromisoformat(match[2])).days <= 91:
+        try:
+            file_date = date.fromisoformat(match[2])
+        except ValueError:
+            raise SnapshotError("listing date validation") from None
+        if -1 <= (today - file_date).days <= 91:
             names.add(name)
     if not 0 < len(names) <= 4096:
         raise SnapshotError("coverage")
@@ -74,23 +89,31 @@ class Reader:
             headers["Depth"] = "1"
         req = Request(self.root + name, headers=headers, method="GET" if name else "PROPFIND")
         client = build_opener(NoRedirect())
-        for attempt in range(3):
+        stage = "download" if name else "listing"
+        # Allow the collection time to recover without slowing every file retry.
+        delays = (2, 4) if name else (10, 30)
+        for attempt in range(len(delays) + 1):
             try:
                 with client.open(req, timeout=25) as response:
                     if response.status != (200 if name else 207):
-                        raise SnapshotError("response")
+                        raise SnapshotError(f"{stage} (unexpected HTTP {response.status})")
                     raw = response.read(MAX_FILE + 1)
                     if not 0 < len(raw) <= MAX_FILE:
-                        raise SnapshotError("size")
+                        raise SnapshotError(f"{stage} size validation")
                     return raw
             except HTTPError as exc:
-                if exc.code not in (408, 429, 500, 502, 503, 504):
-                    raise SnapshotError("download" if name else "listing") from None
+                exc.close()
+                # Never include the exception text, URL, response body or filename.
+                reason = f"{stage} (HTTP {exc.code})"
+                if exc.code not in RETRYABLE_HTTP:
+                    raise SnapshotError(reason) from None
             except (URLError, HTTPException, TimeoutError, ConnectionError):
-                pass
-            if attempt < 2:
-                time.sleep(2 ** (attempt + 1))
-        raise SnapshotError("network")
+                reason = f"{stage} (network)"
+            if attempt == len(delays):
+                raise SnapshotError(reason)
+            if not name:
+                print(f"::warning::Magpie {reason} failed. Retrying in {delays[attempt]} seconds.")
+            time.sleep(delays[attempt])
 
     def unpack(self, name, raw):
         # Magpie backup.OpenData v1, including its authenticated envelope header.

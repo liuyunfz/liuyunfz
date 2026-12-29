@@ -2,8 +2,11 @@ import base64
 from datetime import datetime
 import gzip
 import hashlib
+from io import StringIO
 import json
 import unittest
+from unittest.mock import MagicMock, call, patch
+from urllib.error import HTTPError
 
 try:
     from cryptography.exceptions import InvalidTag
@@ -33,10 +36,61 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(listing(NAME, NAME, "x.magpie-agents", "x.magpie-quotas",
                                  "abcdef12-2025-01-01.magpie-usage"), [NAME])
         for path in ("../" + NAME, "%2F" + NAME, "bad.magpie-usage"):
-            with self.assertRaises(SnapshotError):
+            with self.assertRaisesRegex(SnapshotError, "^listing path validation$"):
                 listing(path)
+        with self.assertRaisesRegex(SnapshotError, "^listing date validation$"):
+            listing("abcdef12-2026-02-31.magpie-usage")
+        for xml in (b"<!DOCTYPE secret>", b"<broken>"):
+            with self.assertRaisesRegex(SnapshotError, "^listing XML validation$"):
+                filenames(xml, URL, NOW.date())
         with self.assertRaises(SnapshotError):
             Reader(URL, "reader", "pw", "pass").request("../other")
+
+    @patch("scripts.magpie_webdav.time.sleep")
+    @patch("scripts.magpie_webdav.build_opener")
+    def test_listing_recovers_from_lock_and_gateway_error(self, opener, sleep):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 207
+        response.read.return_value = b'<multistatus xmlns="DAV:"/>'
+        client = opener.return_value
+        client.open.side_effect = [HTTPError(URL, code, "private details", {}, None)
+                                   for code in (423, 522)] + [response]
+        with patch("sys.stdout", new_callable=StringIO) as log:
+            raw = Reader(URL, "reader", "pw", "pass").request()
+        self.assertEqual(raw, response.read.return_value)
+        self.assertEqual(sleep.call_args_list, [call(10), call(30)])
+        self.assertEqual(client.open.call_count, 3)
+        request = client.open.call_args.args[0]
+        self.assertEqual((request.get_method(), request.get_header("Depth")), ("PROPFIND", "1"))
+        self.assertIn("listing (HTTP 423)", log.getvalue())
+        self.assertIn("listing (HTTP 522)", log.getvalue())
+        self.assertNotIn("private", log.getvalue())
+        self.assertNotIn(URL, log.getvalue())
+
+    @patch("scripts.magpie_webdav.time.sleep")
+    def test_listing_stops_after_three_attempts_and_preserves_last_failure(self, sleep):
+        with patch("scripts.magpie_webdav.build_opener") as opener, patch("sys.stdout", new_callable=StringIO):
+            client = opener.return_value
+            client.open.side_effect = [TimeoutError(), ConnectionError(),
+                                       HTTPError(URL, 503, "private details", {}, None)]
+            with self.assertRaisesRegex(SnapshotError, r"^listing \(HTTP 503\)$"):
+                Reader(URL, "reader", "pw", "pass").request()
+        self.assertEqual(client.open.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
+
+    @patch("scripts.magpie_webdav.time.sleep")
+    def test_permanent_dav_errors_are_sanitized_and_not_retried(self, sleep):
+        for name, code in (("", 302), ("", 401), ("", 403), ("", 405), (NAME, 404)):
+            with self.subTest(code=code), patch("scripts.magpie_webdav.build_opener") as opener:
+                client = opener.return_value
+                client.open.side_effect = HTTPError(URL + name, code, "private details", {}, None)
+                with self.assertRaises(SnapshotError) as error:
+                    Reader(URL, "reader", "pw", "pass").request(name)
+                stage = "download" if name else "listing"
+                self.assertEqual(str(error.exception), f"{stage} (HTTP {code})")
+                client.open.assert_called_once()
+        sleep.assert_not_called()
 
     def test_envelope_authentication_and_day_binding(self):
         salt, nonce = bytes(range(16)), bytes(range(12))
