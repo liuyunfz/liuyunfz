@@ -52,7 +52,14 @@ jobs:
     permissions:
       contents: write
 
-    steps:
+    outputs:
+      retry_daily: ${{ steps.report.outputs.retry_daily }}
+
+    steps: &refresh_steps
+      - name: Wait before the single daily recovery attempt
+        if: ${{ github.job == 'retry_daily' }}
+        run: sleep 60
+
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -434,7 +441,13 @@ jobs:
           set +x
           set -euo pipefail
           umask 077
-          /usr/bin/python3 -m scripts.magpie_webdav
+          result=0
+          /usr/bin/python3 -m scripts.magpie_webdav || result=$?
+          # Keep the failure outcome so validation and publishing stay blocked.
+          if [[ "$result" == 43 ]]; then
+            echo "listing_forbidden=true" >>"$GITHUB_OUTPUT"
+          fi
+          exit "$result"
 
       - name: Generate Magpie activity cards
         id: generate_magpie
@@ -633,8 +646,21 @@ jobs:
             origin HEAD:refs/heads/status-card
 
       - name: Report a failed card source
+        id: report
         if: ${{ !cancelled() && (steps.generate_homelab.outcome == 'failure' || steps.generate_sub2api.outcome == 'failure' || steps.native_magpie.outcome == 'failure' || steps.generate_magpie.outcome == 'failure' || steps.generate_expenses.outcome == 'failure') }}
+        env:
+          RETRY_DAILY: >-
+            ${{ github.job == 'publish' && github.event_name == 'schedule' &&
+                github.event.schedule == '23 3 * * *' &&
+                steps.native_magpie.outcome == 'failure' && steps.native_magpie.outputs.listing_forbidden == 'true' &&
+                steps.generate_expenses.outcome == 'success' && steps.generate_homelab.outcome == 'skipped' &&
+                steps.generate_sub2api.outcome == 'skipped' && steps.generate_magpie.outcome == 'skipped' }}
         run: |
+          if [[ "$RETRY_DAILY" == "true" ]]; then
+            echo "::warning::Daily DAV listing denied. No cards published. Scheduling one recovery attempt."
+            echo "retry_daily=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "::error::One or more requested card sources failed; no cards were published."
           exit 1
 
@@ -658,3 +684,16 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write("\n".join(lines) + "\n")
           PY
+
+  # Re-read the live branch and re-run all checks. No private data crosses jobs.
+  retry_daily:
+    needs: publish
+    if: ${{ needs.publish.outputs.retry_daily == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment:
+      name: magpie-sync
+      deployment: false
+    permissions:
+      contents: write
+    steps: *refresh_steps

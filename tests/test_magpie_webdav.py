@@ -14,7 +14,7 @@ try:
 except ImportError:
     raise unittest.SkipTest("native DAV tests require python3-cryptography")
 
-from scripts.magpie_webdav import Reader, SnapshotError, collect, filenames
+from scripts.magpie_webdav import Reader, SnapshotError, collect, filenames, main
 
 NOW = datetime.fromisoformat("2026-12-24T11:23:00+08:00")
 URL = "https://dav.example/dav/"
@@ -80,8 +80,8 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(sleep.call_count, 2)
 
     @patch("scripts.magpie_webdav.time.sleep")
-    def test_permanent_dav_errors_are_sanitized_and_not_retried(self, sleep):
-        for name, code in (("", 302), ("", 401), ("", 403), ("", 405), (NAME, 404)):
+    def test_dav_denials_are_sanitized_and_not_retried_in_place(self, sleep):
+        for name, code in (("", 302), ("", 401), ("", 403), ("", 405), (NAME, 403), (NAME, 404)):
             with self.subTest(code=code), patch("scripts.magpie_webdav.build_opener") as opener:
                 client = opener.return_value
                 client.open.side_effect = HTTPError(URL + name, code, "private details", {}, None)
@@ -91,6 +91,42 @@ class NativeTests(unittest.TestCase):
                 self.assertEqual(str(error.exception), f"{stage} (HTTP {code})")
                 client.open.assert_called_once()
         sleep.assert_not_called()
+
+    @patch.dict("os.environ", MAGPIE_DAV_URL=URL, MAGPIE_DAV_USER="reader",
+                MAGPIE_DAV_PASSWORD="pw", MAGPIE_SYNC_PASSPHRASE="pass")
+    @patch("scripts.magpie_webdav.write_cards_atomically")
+    def test_only_listing_403_signals_recovery_without_exposing_server_data(self, write):
+        for name, code, content_type, result in (
+            ("", 403, "text/html; charset=private", 43),
+            ("", 403, "application/xml", 43),
+            ("", 403, "private", 43),
+            ("", 401, "text/html", 1),
+            (NAME, 403, "text/html", 1),
+        ):
+            with self.subTest(name=name, code=code, content_type=content_type), \
+                    patch("scripts.magpie_webdav.build_opener") as opener, \
+                    patch("sys.stdout", new_callable=StringIO) as log:
+                error = HTTPError(URL + name, code, "private", {"Content-Type": content_type}, None)
+                if name:
+                    listing = MagicMock()
+                    response = listing.__enter__.return_value
+                    response.status = 207
+                    response.read.return_value = (
+                        f'<multistatus xmlns="DAV:"><response><href>/dav/{NAME}</href></response></multistatus>'
+                    ).encode()
+                    opener.return_value.open.side_effect = [listing, error]
+                else:
+                    opener.return_value.open.side_effect = error
+                with patch("scripts.magpie_webdav.datetime") as clock:
+                    clock.now.return_value = NOW
+                    self.assertEqual(main(), result)
+                self.assertIn(f"HTTP {code}", log.getvalue())
+                if result == 43:
+                    kind = {"text/html; charset=private": "HTML", "application/xml": "XML"}.get(content_type, "other")
+                    self.assertIn(f"({kind} response)", log.getvalue())
+                for secret in ("private", URL, NAME):
+                    self.assertNotIn(secret, log.getvalue())
+        write.assert_not_called()
 
     def test_envelope_authentication_and_day_binding(self):
         salt, nonce = bytes(range(16)), bytes(range(12))

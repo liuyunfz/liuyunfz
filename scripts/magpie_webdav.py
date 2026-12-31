@@ -29,6 +29,19 @@ MAX_FILE = 16 * 1024 * 1024
 MAX_DAY = 64 * 1024 * 1024
 # Include temporary DAV locks and gateway errors returned by reverse proxies.
 RETRYABLE_HTTP = {408, 423, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
+# Only the scheduler may defer this specific failure to a later job.
+LISTING_FORBIDDEN_EXIT = 43
+
+
+class ListingForbidden(SnapshotError):
+    """PROPFIND was denied before any files were downloaded."""
+
+    def __init__(self, headers):
+        super().__init__("listing (HTTP 403)")
+        # Useful for correlating proxy and DAV logs. Never log raw header values.
+        mime = (headers or {}).get("Content-Type", "").split(";", 1)[0].strip().lower()
+        self.response_kind = {"text/html": "HTML", "application/xml": "XML",
+                              "text/xml": "XML", "application/json": "JSON"}.get(mime, "other")
 
 
 def filenames(xml, root, today):
@@ -103,6 +116,8 @@ class Reader:
                     return raw
             except HTTPError as exc:
                 exc.close()
+                if not name and exc.code == 403:
+                    raise ListingForbidden(exc.headers) from None
                 # Never include the exception text, URL, response body or filename.
                 reason = f"{stage} (HTTP {exc.code})"
                 if exc.code not in RETRYABLE_HTTP:
@@ -216,6 +231,10 @@ def main():
         now = datetime.now(DISPLAY_TIMEZONE)
         snapshot = collect(reader.days(now.date()), now)
         write_cards_atomically(build_cards(snapshot, generated_at=now), Path(os.environ["OUTPUT_DIR"]))
+    except ListingForbidden as exc:
+        print(f"::warning::Magpie {exc} failed ({exc.response_kind} response). "
+              "Check proxy and DAV access logs for PROPFIND at this UTC time.")
+        return LISTING_FORBIDDEN_EXIT
     except Exception as exc:
         # Never log a URL, DAV response, device identifier, or decrypted input.
         reason = str(exc) if isinstance(exc, SnapshotError) else "decryption or processing"

@@ -40,6 +40,20 @@ The 7, 30 and 90-day windows end yesterday in UTC+8. Missing days count as
 zero. Native retention includes today, so the oldest completed day may be
 absent. Offline devices contribute after upload and the next run.
 
+If the daily Magpie directory request (Depth 1 PROPFIND) returns HTTP 403
+and expenses succeeded with no other sources requested, the first job leaves
+the published cards untouched. The `retry_daily` job waits 60 seconds, then
+repeats the daily refresh once with the same access settings. It reads the
+published branch again and validates the full set before publishing. A second
+denial fails the run. File download denials, HTTP 401, manual runs and pushes
+do not trigger this recovery.
+
+For repeated denials, match the UTC time of the listing warning to the
+reverse proxy and WebDAV access logs. Check which service returned 403 and
+whether the read-only account can list the usage collection. The response
+type (HTML, XML, JSON or other) is a hint only. The workflow never prints
+the server address, response body, raw headers or device filenames.
+
 Reported plugin calls with the same request ID count once, preferring a
 gateway record where available. Ordinary calls on different computers count
 independently. Ranking keeps full public served model IDs, with a fallback to
@@ -197,14 +211,14 @@ The workflow includes the last allowlisted AI gateway diagnostic in the run's
 error annotations. It uses a 60-second socket timeout and at most 3 attempts
 with 2s/4s backoff for temporary network failures or HTTP 408/429/500/502/503/504.
 The timeout is per socket operation, not a total request deadline; the workflow
-also has its existing 8-minute overall limit. Authentication, WAF denial, TLS,
+also limits each job to 12 minutes. Sub2API authentication, WAF denial, TLS,
 invalid data and rendering failures are not retried. No Retry-After header,
 redirect target, raw exception, response body, URL, email, ID, key or UA token
 is printed. Private logs are still cleared and never uploaded as artifacts.
 The run summary shows actual stage outcomes because `continue-on-error` can
 otherwise make a failed generator's step badge look successful. Failure still
 preserves the last published cards. Homelab errors get coarse allowlisted
-categories; the new network retry policy applies only to Sub2API.
+categories. See the native Magpie section for its separate recovery policy.
 
 ## Refresh frequency
 

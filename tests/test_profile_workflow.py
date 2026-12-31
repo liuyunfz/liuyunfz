@@ -71,6 +71,27 @@ class ProfileWorkflowTests(unittest.TestCase):
         self.assertIn("steps.native_magpie.outcome == 'failure'", self.text)
         self.assertIn("steps.native_magpie.outcome == 'skipped'", self.text)
 
+    def test_only_an_isolated_daily_listing_denial_can_defer_publication_once(self):
+        native = self.text.split("id: native_magpie")[1].split("      - name:")[0]
+        self.assertIn('if [[ "$result" == 43 ]]', native)
+        self.assertIn('echo "listing_forbidden=true" >>"$GITHUB_OUTPUT"', native)
+        self.assertIn('exit "$result"', native)
+        report = self.text.split("id: report")[1].split("      - name:")[0]
+        for gate in ("github.job == 'publish'", "github.event_name == 'schedule'",
+                     "github.event.schedule == '23 3 * * *'", "steps.native_magpie.outcome == 'failure'",
+                     "steps.native_magpie.outputs.listing_forbidden == 'true'",
+                     "steps.generate_expenses.outcome == 'success'", "steps.generate_homelab.outcome == 'skipped'"):
+            self.assertIn(gate, report)
+        self.assertIn('echo "retry_daily=true" >>"$GITHUB_OUTPUT"', report)
+        self.assertTrue(report.strip().endswith("exit 1"))
+        self.assertIn("retry_daily: ${{ steps.report.outputs.retry_daily }}", self.text)
+        recovery = self.text.split("\n  retry_daily:\n")[1]
+        for guard in ("needs: publish", "needs.publish.outputs.retry_daily == 'true'",
+                      "github.event.repository.default_branch", "name: magpie-sync", "steps: *refresh_steps"):
+            self.assertIn(guard, recovery)
+        self.assertIn("steps: &refresh_steps", self.text)
+        self.assertIn("github.job == 'retry_daily' }}\n        run: sleep 60", self.text)
+
     def test_generates_and_publishes_exactly_six_named_cards(self) -> None:
         self.assertIn("scripts/generate_homelab_status.py", self.text)
         self.assertIn("scripts/generate_sub2api_activity.py", self.text)
